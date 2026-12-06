@@ -179,23 +179,17 @@ async function sendTestNotifications(env, { pref, email, phone, args }) {
   const result = { emailSent: false, smsSent: false, skippedEmail: null, skippedSms: null };
 
   if (pref === 'email' || pref === 'both') {
-    if (email) {
-      await sendReminderEmail(env, { ...args, to: email });
-      result.emailSent = true;
-    } else {
-      result.skippedEmail = 'No email address on file';
-    }
+    const r = await sendReminderEmail(env, { ...args, to: email });
+    result.emailSent = r.sent;
+    if (!r.sent) result.skippedEmail = r.reason;
   } else {
     result.skippedEmail = 'Email reminders disabled for this player';
   }
 
   if (pref === 'sms' || pref === 'both') {
-    if (phone) {
-      await sendReminderSMS(env, { ...args, to: phone });
-      result.smsSent = true;
-    } else {
-      result.skippedSms = 'No phone number on file';
-    }
+    const r = await sendReminderSMS(env, { ...args, to: phone });
+    result.smsSent = r.sent;
+    if (!r.sent) result.skippedSms = r.reason;
   } else {
     result.skippedSms = 'SMS reminders disabled for this player';
   }
