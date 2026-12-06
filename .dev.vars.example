@@ -1,0 +1,17 @@
+# Copy to .dev.vars for local development (`npm run dev`).
+# In production, set each of these with: npx wrangler secret put <NAME>
+
+# Required
+ADMIN_PASSWORD=changeme
+SESSION_SECRET=change-this-to-a-long-random-string
+
+# Optional: email reminders via Resend (https://resend.com). Leave blank to disable.
+RESEND_API_KEY=
+
+# Optional: SMS reminders via Twilio (https://twilio.com). Leave blank to disable.
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_NUMBER=
+
+# Override wrangler.jsonc vars locally
+APP_URL=http://localhost:8787
