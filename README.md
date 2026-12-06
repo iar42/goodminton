@@ -43,13 +43,14 @@ A lightweight weekly badminton attendance tracker. Players mark themselves **In*
 
 | Layer | Technology |
 |---|---|
-| Server | Node.js + Express |
-| Database | SQLite via `better-sqlite3` |
-| Email | Resend |
-| SMS | Twilio |
-| Frontend | Vanilla HTML/CSS/JS (no build step) |
+| Server | [Cloudflare Workers](https://developers.cloudflare.com/workers/) + [Hono](https://hono.dev) |
+| Database | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite) |
+| Scheduler | Workers Cron Triggers (every 30 min) |
+| Email | Resend (REST API) |
+| SMS | Twilio (REST API) |
+| Frontend | Vanilla HTML/CSS/JS served as Workers static assets (no build step) |
 
-## Getting started
+## Getting started (local development)
 
 ### 1. Clone and install
 
@@ -59,59 +60,80 @@ cd goodminton
 npm install
 ```
 
-### 2. Configure environment
+### 2. Configure local secrets
 
 ```bash
-cp .env.example .env
+cp .dev.vars.example .dev.vars
 ```
 
-Edit `.env` and set at minimum:
-
-```
-ADMIN_PASSWORD=your-secure-password
-SESSION_SECRET=a-long-random-string
-```
-
+Edit `.dev.vars` and set at minimum `ADMIN_PASSWORD` and `SESSION_SECRET`.
 Email and SMS keys are optional — leave them blank to disable those reminder channels.
 
-### 3. Run
+### 3. Create the local database and run
 
 ```bash
-npm start
+npm run db:migrate:local   # applies migrations/ to a local D1 database in .wrangler/
+npm run dev
 ```
 
-The app starts on [http://localhost:3000](http://localhost:3000).
+The app starts on [http://localhost:8787](http://localhost:8787).
 
-- **Admin panel:** http://localhost:3000/admin
-- **Team page:** http://localhost:3000/t/`<slug>` (slug is set when creating a team)
+- **Admin panel:** http://localhost:8787/admin
+- **Team page:** http://localhost:8787/t/`<slug>` (slug is set when creating a team)
+- **Trigger the reminder cron manually:** `npx wrangler dev --test-scheduled`, then open
+  http://localhost:8787/cdn-cgi/handler/scheduled
+
+## Configuration
+
+Non-secret settings live in `vars` in `wrangler.jsonc`:
+
+| Variable | Purpose |
+|---|---|
+| `TIMEZONE` | IANA timezone for session dates and reminder timing (default `Atlantic/Reykjavik`) |
+| `APP_URL` | Public URL of the app, used in reminder links |
+| `EMAIL_FROM` | "From" address for reminder emails (domain must be verified in Resend) |
+
+Secrets are set with `npx wrangler secret put <NAME>` (locally: `.dev.vars`):
+`ADMIN_PASSWORD`, `SESSION_SECRET`, `RESEND_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`.
 
 ## Project structure
 
 ```
-├── server.js            # Express app entry point
-├── database.js          # SQLite schema + migrations
-├── routes/
-│   ├── admin.js         # Admin API (teams, players, inventory, sessions)
-│   └── team.js          # Player-facing API (session, responses, vacations, messages, no-play dates)
-├── services/
-│   ├── scheduler.js     # Cron job that fires reminders
-│   ├── email.js         # Resend email helper
-│   └── sms.js           # Twilio SMS helper
-├── utils/
-│   └── session.js       # Date helpers (next session date, season check)
+├── wrangler.jsonc           # Worker config: D1 binding, static assets, cron, vars
+├── migrations/
+│   └── 0001_initial.sql     # D1 schema
+├── src/
+│   ├── index.js             # Worker entry: routing, static pages, cron handler
+│   ├── routes/
+│   │   ├── admin.js         # Admin API (teams, players, inventory, sessions, DB browser)
+│   │   └── team.js          # Player-facing API (session, responses, vacations, messages)
+│   ├── services/
+│   │   ├── scheduler.js     # Reminder logic run by the Cron Trigger
+│   │   ├── email.js         # Resend email helper
+│   │   └── sms.js           # Twilio SMS helper
+│   └── lib/
+│       ├── auth.js          # Signed-cookie admin sessions
+│       ├── dates.js         # Timezone-aware date helpers
+│       ├── db.js            # D1 query helpers
+│       └── body.js          # Request body parsing
 └── public/
-    ├── index.html       # Front page (team slug lookup)
-    ├── team.html        # Player-facing SPA
-    └── admin.html       # Admin SPA
+    ├── index.html           # Front page (team slug lookup)
+    ├── team.html            # Player-facing SPA
+    └── admin.html           # Admin SPA
 ```
 
-## Deploying
+## Deploying to Cloudflare
 
-The app runs on any Node.js host. [Railway](https://railway.app) is a good zero-config option:
+```bash
+npx wrangler login
+npx wrangler d1 create goodminton          # copy the database_id into wrangler.jsonc
+npm run db:migrate:remote                  # create the schema in D1
+npx wrangler secret put ADMIN_PASSWORD
+npx wrangler secret put SESSION_SECRET     # e.g. output of: openssl rand -hex 32
+# optional: RESEND_API_KEY, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER
+npm run deploy
+```
 
-1. Push to GitHub
-2. Create a new Railway project → **Deploy from GitHub repo**
-3. Add the environment variables from `.env.example`
-4. Railway provides a public URL automatically
+Then set `APP_URL` in `wrangler.jsonc` to the deployed URL (e.g. `https://goodminton.<subdomain>.workers.dev`) and deploy again.
 
-The SQLite database is stored in `data/badminton.db` — make sure that path is on a persistent volume in production.
+Schema changes go in new numbered files under `migrations/`, applied with `npm run db:migrate:remote`.

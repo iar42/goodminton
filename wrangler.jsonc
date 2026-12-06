@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "goodminton",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // Static frontend (public/). The Worker runs first so it can map
+  // /, /t/:slug and /admin/* to the right HTML file.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": true
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goodminton",
+      "database_id": "1ea0530f-dc02-44b1-a196-42c405a57f1e",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Reminder scheduler (replaces node-cron)
+  "triggers": { "crons": ["*/30 * * * *"] },
+
+  // Non-secret config. Secrets are set with `wrangler secret put`
+  // (ADMIN_PASSWORD, SESSION_SECRET, RESEND_API_KEY, TWILIO_ACCOUNT_SID,
+  // TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER); locally they go in .dev.vars.
+  "vars": {
+    "TIMEZONE": "Atlantic/Reykjavik",
+    "APP_URL": "https://goodminton.ingimar-robertsson.workers.dev",
+    "EMAIL_FROM": "Badminton <reminders@yourdomain.com>"
+  }
+}
