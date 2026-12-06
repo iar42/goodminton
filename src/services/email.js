@@ -8,10 +8,12 @@ function esc(s) {
 
 /**
  * Sends a game reminder email via the Resend REST API.
- * Silently skips if RESEND_API_KEY is not configured.
+ * Returns { sent: true } on success, or { sent: false, reason } if email is
+ * not configured, there is no address, or Resend rejected the request.
  */
 export async function sendReminderEmail(env, { to, playerName, teamName, sessionDate, playTime, location, teamSlug, isTest = false }) {
-  if (!env.RESEND_API_KEY || !to) return;
+  if (!env.RESEND_API_KEY) return { sent: false, reason: 'Email is not configured (RESEND_API_KEY missing)' };
+  if (!to) return { sent: false, reason: 'No email address on file' };
 
   const dateLabel = formatSessionDate(sessionDate);
   const teamUrl = `${env.APP_URL || 'http://localhost:8787'}/t/${teamSlug}`;
@@ -64,7 +66,9 @@ export async function sendReminderEmail(env, { to, playerName, teamName, session
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
     console.log(`[email] Reminder sent to ${to} for ${teamName} on ${sessionDate}`);
+    return { sent: true };
   } catch (err) {
     console.error(`[email] Failed to send to ${to}:`, err.message);
+    return { sent: false, reason: `Send failed: ${err.message}` };
   }
 }

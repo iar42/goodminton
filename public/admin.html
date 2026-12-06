@@ -1399,9 +1399,9 @@ async function sendTestNotificationPlayer(id, btn) {
 
     const lines = [];
     if (data.emailSent)         lines.push('Email sent');
-    else if (data.skippedEmail) lines.push(`Email skipped: ${data.skippedEmail}`);
+    else if (data.skippedEmail) lines.push(`Email not sent: ${data.skippedEmail}`);
     if (data.smsSent)           lines.push('SMS sent');
-    else if (data.skippedSms)   lines.push(`SMS skipped: ${data.skippedSms}`);
+    else if (data.skippedSms)   lines.push(`SMS not sent: ${data.skippedSms}`);
     alert(lines.join('\n') || 'No notifications sent');
   } finally {
     btn.disabled = false;
@@ -1499,9 +1499,9 @@ async function sendTestNotification(id, btn) {
 
     const lines = [];
     if (data.emailSent)      lines.push('Email sent');
-    else if (data.skippedEmail) lines.push(`Email skipped: ${data.skippedEmail}`);
+    else if (data.skippedEmail) lines.push(`Email not sent: ${data.skippedEmail}`);
     if (data.smsSent)        lines.push('SMS sent');
-    else if (data.skippedSms)   lines.push(`SMS skipped: ${data.skippedSms}`);
+    else if (data.skippedSms)   lines.push(`SMS not sent: ${data.skippedSms}`);
     alert(lines.join('\n') || 'No notifications sent');
   } finally {
     btn.disabled = false;

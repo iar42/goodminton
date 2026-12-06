@@ -11,6 +11,9 @@ import { sendReminderSMS } from './sms.js';
  * (reminder_hours_email / reminder_hours_sms). A channel fires when the
  * hours-until-game falls in its [hours, hours-0.5) window.
  *
+ * Teams are skipped when the session date is a no-play date (global or
+ * team-specific), even if the session row was created before the date was added.
+ *
  * Players are skipped if:
  *  - They already received a reminder on that channel (email_sent / sms_sent)
  *  - They already responded In or Out for this session
@@ -42,6 +45,11 @@ export async function checkAndSendReminders(env) {
     if (!emailInWindow && !smsInWindow) continue;
 
     const dateStr = formatDate(sessionDate);
+
+    const noPlay = await first(db,
+      'SELECT 1 FROM no_play_dates WHERE date = ? AND (team_id IS NULL OR team_id = ?)',
+      dateStr, team.id);
+    if (noPlay) continue;
     const session = await first(db,
       'SELECT * FROM sessions WHERE team_id = ? AND session_date = ?', team.id, dateStr);
     if (!session) continue;
@@ -79,8 +87,11 @@ export async function checkAndSendReminders(env) {
         teamSlug:    team.slug,
       };
 
-      if (sendEmail) await sendReminderEmail(env, { ...args, to: player.email });
-      if (sendSms)   await sendReminderSMS(env, { ...args, to: player.phone });
+      // Only record channels that actually went out, so a failed send can be
+      // retried by the next cron run while still inside the reminder window.
+      const emailOk = sendEmail ? (await sendReminderEmail(env, { ...args, to: player.email })).sent : false;
+      const smsOk   = sendSms   ? (await sendReminderSMS(env, { ...args, to: player.phone })).sent : false;
+      if (!emailOk && !smsOk) continue;
 
       await run(db, `
         INSERT INTO reminders_sent (session_id, player_id, email_sent, sms_sent)
@@ -88,7 +99,7 @@ export async function checkAndSendReminders(env) {
         ON CONFLICT(session_id, player_id)
         DO UPDATE SET email_sent = email_sent OR excluded.email_sent,
                       sms_sent   = sms_sent   OR excluded.sms_sent
-      `, session.id, player.id, sendEmail ? 1 : 0, sendSms ? 1 : 0);
+      `, session.id, player.id, emailOk ? 1 : 0, smsOk ? 1 : 0);
     }
   }
 }
