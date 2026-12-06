@@ -33,6 +33,6 @@
   "vars": {
     "TIMEZONE": "Atlantic/Reykjavik",
     "APP_URL": "https://goodminton.ingimar-robertsson.workers.dev",
-    "EMAIL_FROM": "Badminton <reminders@yourdomain.com>"
+    "EMAIL_FROM": "Goodminton <goodminton@goodminton.iar.is>"
   }
 }
